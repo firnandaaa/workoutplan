@@ -35,7 +35,7 @@
     scheduleView: $('scheduleView'), recapView: $('recapView'), rangeTabs: $('rangeTabs'),
     periodLabel: $('periodLabel'), prevPeriod: $('prevPeriod'), nextPeriod: $('nextPeriod'), thisPeriod: $('thisPeriod'),
     stats: $('stats'), chart: $('chart'), breakdown: $('breakdown'), recapEmpty: $('recapEmpty'),
-    themeBtn: $('themeBtn'), soundBtn: $('soundBtn'), timerDialog: $('timerDialog'), timerForm: $('timerForm'), timerDialogTitle: $('timerDialogTitle'),
+    installBtn: $('installBtn'), themeBtn: $('themeBtn'), soundBtn: $('soundBtn'), timerDialog: $('timerDialog'), timerForm: $('timerForm'), timerDialogTitle: $('timerDialogTitle'),
     tMin: $('tMin'), tSec: $('tSec'), quickSet: $('quickSet'), tCancel: $('tCancel'), exportBtn: $('exportBtn'), importBtn: $('importBtn'), importFile: $('importFile')
   };
 
@@ -502,6 +502,28 @@
     audio.play().catch(() => playBuiltin('alarm'));
   }
 
+  let wakeLock = null;
+
+  async function holdScreen() {
+    try {
+      if ('wakeLock' in navigator && !wakeLock) {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener('release', () => { wakeLock = null; });
+      }
+    } catch (err) {
+      wakeLock = null;
+    }
+  }
+
+  function releaseScreen() {
+    if (wakeLock) wakeLock.release().catch(() => {});
+    wakeLock = null;
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && timer && timer.running) holdScreen();
+  });
+
   let endTimeout = null;
   let alarmId = null;
 
@@ -546,10 +568,12 @@
     };
     renderTimer();
     armEnd();
+    holdScreen();
   }
 
   function stopTimer() {
     clearTimeout(endTimeout);
+    releaseScreen();
     stopAlarm();
     timer = null;
     el.timerBar.hidden = true;
@@ -572,6 +596,7 @@
   function finishTimer() {
     if (timer.finished) return;
     clearTimeout(endTimeout);
+    releaseScreen();
     timer.base = timer.total;
     timer.running = false;
     timer.finished = true;
@@ -594,8 +619,8 @@
     if (timer.running) timer.base = elapsed();
     else timer.startedAt = Date.now();
     timer.running = !timer.running;
-    if (timer.running) armEnd();
-    else clearTimeout(endTimeout);
+    if (timer.running) { armEnd(); holdScreen(); }
+    else { clearTimeout(endTimeout); releaseScreen(); }
     renderTimer();
   });
   el.timerStop.addEventListener('click', stopTimer);
@@ -879,6 +904,39 @@
     if (!chosen) applyTheme(e.matches ? 'light' : 'dark');
   });
   applyTheme(root.dataset.theme || 'dark');
+
+  /* aplikasi (PWA) */
+  const canInstall = location.protocol.startsWith('http');
+  if ('serviceWorker' in navigator && canInstall) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch((err) => console.warn('Service worker gagal didaftarkan:', err));
+    });
+  }
+
+  let installPrompt = null;
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    installPrompt = event;
+    el.installBtn.hidden = false;
+  });
+  window.addEventListener('appinstalled', () => { el.installBtn.hidden = true; });
+  el.installBtn.addEventListener('click', async () => {
+    if (!installPrompt) return;
+    installPrompt.prompt();
+    try { await installPrompt.userChoice; } catch (err) { /* abaikan */ }
+    installPrompt = null;
+    el.installBtn.hidden = true;
+  });
+
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isStandalone = navigator.standalone || window.matchMedia('(display-mode: standalone)').matches;
+  let hintSeen = false;
+  try { hintSeen = localStorage.getItem('rutin.iosHint') === '1'; } catch (err) { /* abaikan */ }
+  if (canInstall && isIos && !isStandalone && !hintSeen) {
+    showStatus('Untuk memasang di iPhone atau iPad: ketuk tombol Bagikan di Safari, lalu pilih "Tambah ke Layar Utama". Ketuk pesan ini untuk menutupnya.');
+    try { localStorage.setItem('rutin.iosHint', '1'); } catch (err) { /* abaikan */ }
+  }
+  el.ioStatus.addEventListener('click', () => { el.ioStatus.hidden = true; });
 
   render();
 })();

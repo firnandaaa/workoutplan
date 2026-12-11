@@ -4,6 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#161719">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Rutin">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Rutin – jadwal latihan</title>
   <script>
     (function () {
@@ -32,6 +39,7 @@
           <button type="button" data-view="schedule" aria-pressed="true">Jadwal</button>
           <button type="button" data-view="recap" aria-pressed="false">Recap</button>
         </div>
+        <button class="btn solid small" id="installBtn" type="button" hidden>Pasang</button>
         <button class="btn ghost small" id="exportBtn" type="button">Ekspor</button>
         <button class="btn ghost small" id="importBtn" type="button">Impor</button>
         <button class="icon-btn theme-btn" id="themeBtn" type="button"></button>

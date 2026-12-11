@@ -321,3 +321,11 @@ dialog { max-height: calc(100dvh - 24px); overflow: auto; }
   .panel { padding: 28px; }
   .item { padding: 14px 12px; }
 }
+
+/* mode aplikasi terpasang */
+body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: var(--bg); z-index: 30; }
+body { padding-top: env(safe-area-inset-top); }
+.notice.info { cursor: pointer; }
+@media (max-width: 959px) {
+  .days { top: env(safe-area-inset-top); padding-top: 8px; }
+}
