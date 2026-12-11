@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#161719">
+  <title>Rutin – jadwal latihan</title>
+  <script>
+    (function () {
+      var theme = null;
+      try { theme = localStorage.getItem('rutin.theme'); } catch (err) {}
+      if (theme !== 'light' && theme !== 'dark') {
+        theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      }
+      document.documentElement.dataset.theme = theme;
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div>
+        <h1 class="brand">Rutin</h1>
+        <p class="week-range" id="weekRange"></p>
+      </div>
+      <div class="topbar-tools">
+        <div class="view-switch" role="group" aria-label="Tampilan">
+          <button type="button" data-view="schedule" aria-pressed="true">Jadwal</button>
+          <button type="button" data-view="recap" aria-pressed="false">Recap</button>
+        </div>
+        <button class="btn ghost small" id="exportBtn" type="button">Ekspor</button>
+        <button class="btn ghost small" id="importBtn" type="button">Impor</button>
+        <button class="icon-btn theme-btn" id="themeBtn" type="button"></button>
+        <button class="icon-btn theme-btn" id="soundBtn" type="button" aria-label="Pengaturan suara alarm"></button>
+        <input type="file" id="importFile" accept="application/json,.json" hidden>
+      </div>
+    </header>
+    <p class="notice" id="notice" role="alert" hidden>Penyimpanan browser tidak tersedia, jadi perubahan tidak akan tersimpan.</p>
+    <p class="notice info" id="ioStatus" role="status" hidden></p>
+
+    <div id="scheduleView">
+
+    <nav class="days" id="dayTabs" aria-label="Pilih hari"></nav>
+
+    <main class="panel">
+      <div class="panel-head">
+        <div>
+          <h2 id="dayTitle"></h2>
+          <p class="summary" id="daySummary"></p>
+        </div>
+        <div class="panel-actions">
+          <button class="btn ghost" id="restToggle" type="button"></button>
+          <button class="btn solid" id="addBtn" type="button">Tambah latihan</button>
+        </div>
+      </div>
+      <div class="progress" role="progressbar" aria-label="Progres latihan hari ini" aria-valuemin="0" aria-valuemax="100" id="progress">
+        <span id="progressFill"></span>
+      </div>
+      <ul class="list" id="exerciseList"></ul>
+      <p class="empty" id="emptyState" hidden></p>
+    </main>
+    </div>
+
+    <section class="panel recap" id="recapView" hidden>
+      <div class="range-tabs" id="rangeTabs" role="group" aria-label="Jenis recap">
+        <button type="button" data-range="day">Harian</button>
+        <button type="button" data-range="week">Mingguan</button>
+        <button type="button" data-range="month">Bulanan</button>
+        <button type="button" data-range="year">Tahunan</button>
+      </div>
+      <div class="period-nav">
+        <button type="button" class="icon-btn" id="prevPeriod" aria-label="Periode sebelumnya">&lsaquo;</button>
+        <strong id="periodLabel"></strong>
+        <button type="button" class="icon-btn" id="nextPeriod" aria-label="Periode berikutnya">&rsaquo;</button>
+        <button type="button" class="btn ghost small" id="thisPeriod">Sekarang</button>
+      </div>
+      <div class="stats" id="stats"></div>
+      <div class="chart" id="chart"></div>
+      <h3 class="section-title">Rincian latihan</h3>
+      <ul class="breakdown" id="breakdown"></ul>
+      <p class="empty" id="recapEmpty" hidden>Belum ada latihan yang selesai di periode ini.</p>
+    </section>
+  </div>
+
+  <aside class="timer-bar" id="timerBar" aria-live="polite" hidden>
+    <div class="timer-info">
+      <span class="timer-name" id="timerName"></span>
+      <span class="timer-clock" id="timerClock">00:00</span>
+    </div>
+    <div class="timer-controls">
+      <button class="icon-btn solid" id="timerToggle" type="button"></button>
+      <button class="btn ghost small" id="timerStop" type="button">Berhenti</button>
+    </div>
+    <div class="timer-track" id="timerTrack"><span id="timerFill"></span></div>
+  </aside>
+
+  <dialog id="exerciseDialog">
+    <form id="exerciseForm" method="dialog">
+      <h3 id="dialogTitle"></h3>
+      <label class="field">
+        <span>Nama latihan</span>
+        <input id="fName" name="name" type="text" maxlength="40" required autocomplete="off">
+      </label>
+      <div class="field-row">
+        <label class="field">
+          <span>Jenis target</span>
+          <select id="fKind">
+            <option value="reps">Jumlah repetisi</option>
+            <option value="time">Durasi</option>
+          </select>
+        </label>
+        <label class="field">
+          <span id="amountLabel">Jumlah</span>
+          <input id="fAmount" type="number" min="1" max="999" step="1" required>
+        </label>
+        <label class="field" id="unitField" hidden>
+          <span>Satuan</span>
+          <select id="fUnit">
+            <option value="menit">menit</option>
+            <option value="jam">jam</option>
+          </select>
+        </label>
+      </div>
+      <label class="check-line">
+        <input id="fTimer" type="checkbox">
+        <span>Pakai timer untuk latihan ini</span>
+      </label>
+      <label class="check-line" id="allField">
+        <input id="fAll" type="checkbox">
+        <span>Tambahkan ke semua hari</span>
+      </label>
+      <div class="dialog-actions">
+        <button class="btn ghost" id="cancelBtn" type="button">Batal</button>
+        <button class="btn solid" type="submit">Simpan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="timerDialog">
+    <form id="timerForm" method="dialog">
+      <h3 id="timerDialogTitle">Atur timer</h3>
+      <div class="field-row">
+        <label class="field">
+          <span>Menit</span>
+          <input id="tMin" type="number" min="0" max="999" step="1" required>
+        </label>
+        <label class="field">
+          <span>Detik</span>
+          <input id="tSec" type="number" min="0" max="59" step="1" required>
+        </label>
+      </div>
+      <div class="quick" id="quickSet" role="group" aria-label="Pilihan cepat">
+        <button type="button" class="btn ghost small" data-sec="30">30 detik</button>
+        <button type="button" class="btn ghost small" data-sec="60">1 menit</button>
+        <button type="button" class="btn ghost small" data-sec="120">2 menit</button>
+        <button type="button" class="btn ghost small" data-sec="300">5 menit</button>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn ghost" id="tCancel" type="button">Batal</button>
+        <button class="btn solid" type="submit">Mulai</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="soundDialog">
+    <h3>Suara alarm</h3>
+    <label class="field">
+      <span>Volume <output id="volLabel"></output></span>
+      <input id="volume" type="range" min="0" max="100" step="5">
+    </label>
+    <fieldset class="sound-list">
+      <legend>Pilih suara</legend>
+      <label id="fileRow" hidden><input type="radio" name="soundType" value="file"> <span id="fileName"></span></label>
+      <label><input type="radio" name="soundType" value="alarm"> Alarm</label>
+      <label><input type="radio" name="soundType" value="bip"> Bip</label>
+      <label><input type="radio" name="soundType" value="lonceng"> Lonceng</label>
+      <label><input type="radio" name="soundType" value="custom" id="customRadio"> <span id="customName"></span></label>
+    </fieldset>
+    <div class="sound-actions">
+      <button class="btn ghost small" id="pickSound" type="button">Pilih file suara</button>
+      <button class="btn ghost small" id="clearSound" type="button" hidden>Hapus suara sendiri</button>
+      <input type="file" id="soundFile" accept="audio/*" hidden>
+    </div>
+    <p class="hint" id="soundMsg" role="status"></p>
+    <div class="dialog-actions">
+      <button class="btn ghost" id="testSound" type="button">Coba suara</button>
+      <button class="btn solid" id="closeSound" type="button">Selesai</button>
+    </div>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
